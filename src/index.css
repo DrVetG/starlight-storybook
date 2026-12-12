@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@layer base {
+  html, body {
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Heiti TC", sans-serif;
+  }
+}
+
+/* 溫和低刺激呼吸微動畫 */
+@keyframes gentleFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+/* 繪本背景極緩慢呼吸感鏡頭移動（讓靜態圖活起來又不刺激） */
+@keyframes slowKenBurns {
+  0% { transform: scale(1.0) translate(0%, 0%); }
+  50% { transform: scale(1.06) translate(-1.2%, -0.8%); }
+  100% { transform: scale(1.0) translate(0%, 0%); }
+}
+
+/* 柔和星光閃爍 */
+@keyframes softTwinkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.8); }
+  50% { opacity: 0.95; transform: scale(1.25); }
+}
+
+/* 吹氣時屋子劇烈搖晃 */
+@keyframes houseShake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-6px) rotate(-4deg); }
+  75% { transform: translateX(6px) rotate(4deg); }
+}
+
+/* 風線快速掠過 */
+@keyframes windDash {
+  0% { transform: translateX(-40px); opacity: 0; }
+  30% { opacity: 0.9; }
+  100% { transform: translateX(160px); opacity: 0; }
+}
+
+/* 拍手聲波擴散 */
+@keyframes clapRipple {
+  0% { transform: scale(0.5); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+.animate-gentle-float {
+  animation: gentleFloat 6s ease-in-out infinite;
+}
+
+.animate-ken-burns {
+  animation: slowKenBurns 22s ease-in-out infinite;
+}
+
+.animate-soft-twinkle {
+  animation: softTwinkle 4.5s ease-in-out infinite;
+}
+
+.animate-house-shake {
+  animation: houseShake 0.22s ease-in-out infinite;
+}
+
+.animate-wind-dash {
+  animation: windDash 0.9s linear infinite;
+}
+
+.animate-clap-ripple {
+  animation: clapRipple 0.7s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gentle-float,
+  .animate-ken-burns,
+  .animate-soft-twinkle {
+    animation: none;
+  }
+}
