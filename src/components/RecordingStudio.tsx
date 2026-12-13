@@ -406,7 +406,7 @@ export const RecordingStudio: React.FC<RecordingStudioProps> = ({
                     : s.id === 'cloud-vet'
                       ? '雲朵獸醫診所'
                       : '深夜燈塔列車'}
-                （主線 {count}/6）
+                （主線 {count}/{s.sleepMainlineNodeIds.length}）
               </button>
             );
           })}

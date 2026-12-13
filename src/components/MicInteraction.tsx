@@ -11,9 +11,10 @@ interface MicInteractionProps {
 }
 
 /**
- * 麥克風吹氣（持續音量累積）與拍手（短促峰值計數）互動元件：
- * - 內建大顆觸控備案按鈕，未授權麥克風或安靜環境絕不卡關
- * - 過關、關閉或離開頁面一律徹底釋放 MediaStream + AudioContext 並還原 iOS audioSession='playback'
+ * 麥克風吹氣與拍手互動元件（已針對 iPadOS Safari 修復）：
+ * - 明確呼叫 await ctx.resume()，解決 iOS Safari AudioContext 預設 suspended 導致讀值為 0
+ * - 開啟 autoGainControl + 調降靈敏度門檻 + 顯示即時收音音量條，讓使用者一眼確認麥克風有收到聲音
+ * - 內建大顆觸控備案按鈕；過關或離頁徹底釋放軌道與 AudioContext 並還原 audioSession='playback'
  */
 export const MicInteraction: React.FC<MicInteractionProps> = ({
   spec,
@@ -22,6 +23,7 @@ export const MicInteraction: React.FC<MicInteractionProps> = ({
   onSuccess,
 }) => {
   const [listening, setListening] = useState(false);
+  const [liveMicLevel, setLiveMicLevel] = useState(0); // 0..100 即時收音指示
   const [progress, setProgress] = useState(0); // 0..100 for blow
   const [clapCount, setClapCount] = useState(0);
   const [completed, setCompleted] = useState(false);
@@ -68,15 +70,14 @@ export const MicInteraction: React.FC<MicInteractionProps> = ({
       streamRef.current = null;
     }
     setListening(false);
+    setLiveMicLevel(0);
     setIOSAudioSession('playback');
   }, []);
 
-  // 每次進度變化即時同步給繪本動態舞台
   useEffect(() => {
     onProgressChange?.(progress, clapCount, completed);
   }, [progress, clapCount, completed, onProgressChange]);
 
-  // 切換到新頁面互動時重置狀態
   useEffect(() => {
     cleanupMic();
     setProgress(0);
@@ -105,22 +106,33 @@ export const MicInteraction: React.FC<MicInteractionProps> = ({
   const startMic = async () => {
     setErrorMsg('');
     try {
+      // 必須在使用者點擊手勢內同步建立並 resume AudioContext（iOS Safari 鐵律）
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+
       setIOSAudioSession('play-and-record');
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
-          autoGainControl: false,
+          autoGainControl: true,
         },
       });
+
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+
       streamRef.current = stream;
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtx();
       const src = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.25;
       src.connect(analyser);
 
       ctxRef.current = ctx;
@@ -129,12 +141,15 @@ export const MicInteraction: React.FC<MicInteractionProps> = ({
       setListening(true);
 
       const timeData = new Uint8Array(analyser.fftSize);
+      const freqData = new Uint8Array(analyser.frequencyBinCount);
       let blowScore = 0;
       let claps = 0;
 
       const loop = () => {
         if (!analyserRef.current) return;
         analyserRef.current.getByteTimeDomainData(timeData);
+        analyserRef.current.getByteFrequencyData(freqData);
+
         let sumSq = 0;
         let peak = 0;
         for (let i = 0; i < timeData.length; i += 1) {
@@ -144,11 +159,24 @@ export const MicInteraction: React.FC<MicInteractionProps> = ({
         }
         const rms = Math.sqrt(sumSq / timeData.length);
 
+        // 計算低頻能量（吹氣聲大多集中在低頻前 24 個 bin）
+        let lowFreqSum = 0;
+        const lowBins = Math.min(24, freqData.length);
+        for (let i = 1; i < lowBins; i += 1) {
+          lowFreqSum += freqData[i];
+        }
+        const lowFreqAvg = lowFreqSum / (lowBins - 1) / 255;
+
+        const visualLevel = Math.min(100, Math.round(Math.max(rms * 500, lowFreqAvg * 140)));
+        setLiveMicLevel(visualLevel);
+
         if (spec.type === 'blow') {
-          if (rms > 0.055) {
-            blowScore = Math.min(100, blowScore + 2.4);
+          // 針對 iPad 距離 20-30cm 吹氣最佳化：RMS > 0.016 或低頻氣流 > 0.14 即累積風力
+          if (rms > 0.016 || lowFreqAvg > 0.14) {
+            const boost = Math.min(5.5, 2.2 + rms * 45 + lowFreqAvg * 6);
+            blowScore = Math.min(100, blowScore + boost);
           } else {
-            blowScore = Math.max(0, blowScore - 0.6);
+            blowScore = Math.max(0, blowScore - 0.35);
           }
           setProgress(Math.round(blowScore));
           if (blowScore >= 100) {
@@ -156,9 +184,9 @@ export const MicInteraction: React.FC<MicInteractionProps> = ({
             return;
           }
         } else {
-          // clap：瞬時高振幅脈衝 + 280ms 防抖
+          // clap：調降 iPad 拍手門檻（peak > 0.15 或 rms > 0.045）+ 260ms 防抖
           const now = Date.now();
-          if (peak > 0.32 && now - lastClapAtRef.current > 280) {
+          if ((peak > 0.15 || rms > 0.045) && now - lastClapAtRef.current > 260) {
             lastClapAtRef.current = now;
             claps += 1;
             setClapCount(claps);
@@ -256,6 +284,22 @@ export const MicInteraction: React.FC<MicInteractionProps> = ({
               👏
             </div>
           ))}
+        </div>
+      )}
+
+      {/* 即時麥克風收音指示條（讓使用者確認 iPad 真的有收到聲音） */}
+      {listening && (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[11px] opacity-75">
+            <span>🎙️ 麥克風即時收音音量</span>
+            <span>{liveMicLevel > 8 ? '有收到聲音！' : '請靠近一點吹氣或拍手'}</span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-black/20 overflow-hidden">
+            <div
+              className="h-full bg-emerald-400 transition-all duration-75"
+              style={{ width: `${liveMicLevel}%` }}
+            />
+          </div>
         </div>
       )}
 

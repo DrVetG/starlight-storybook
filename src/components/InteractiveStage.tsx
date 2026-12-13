@@ -34,11 +34,11 @@ export const InteractiveStage: React.FC<InteractiveStageProps> = ({
   interactionDone,
   children,
 }) => {
-  const isBlowHouse = node.nodeId === 'pig-2' || node.nodeId === 'pig-3';
-  const isWoodHouse = node.nodeId === 'pig-3';
-  const isClapWolf = node.nodeId === 'pig-5';
-  const isBlowMist = node.nodeId === 'mer-2';
-  const isClapShell = node.nodeId === 'mer-4';
+  const isBlowHouse = node.nodeId === 'pig-3' || node.nodeId === 'pig-4';
+  const isWoodHouse = node.nodeId === 'pig-4';
+  const isClapWolf = node.nodeId === 'pig-8';
+  const isBlowMist = node.nodeId === 'mer-3';
+  const isClapShell = node.nodeId === 'mer-9';
 
   const isBlowingNow = blowProgress > 5 && !interactionDone;
 
@@ -235,7 +235,7 @@ export const InteractiveStage: React.FC<InteractiveStageProps> = ({
               </span>
             </div>
             <span className="mt-1 px-3 py-0.5 rounded-full bg-[#141c36]/80 text-amber-200 text-xs font-bold">
-              {interactionDone ? '魔法珍珠綻放星光！' : `已喚醒 ${clapCount} / 3`}
+              {interactionDone ? '魔法海螺打開，歌聲飛回來了！' : `震動海螺 ${clapCount} / 3`}
             </span>
           </div>
         </div>

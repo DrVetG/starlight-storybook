@@ -1,5 +1,5 @@
 // 單一版本號來源：同時注入頁面預載與 Service Worker 原子快取切換
-export const AUDIO_CACHE_VERSION = 'v3';
+export const AUDIO_CACHE_VERSION = 'v5';
 export const AUDIO_CACHE_PREFIX = 'starlight-audio-';
 export const TARGET_AUDIO_CACHE_NAME = `${AUDIO_CACHE_PREFIX}${AUDIO_CACHE_VERSION}`;
 
